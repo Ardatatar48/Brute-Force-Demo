@@ -1,0 +1,608 @@
+<title>Brute-Force Lab</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+  /* Layout: iki ekranlı "güvenlik lab" demosu — üstte kurulum kartı, altta koyu konsol.
+     Konsol her iki temada da koyu kalır (terminal estetiği); gerisi temayı takip eder. */
+  :root {
+    --bg: #eef0f4;
+    --surface: #ffffff;
+    --fg: #1a1f29;
+    --muted: #5c6575;
+    --border: #dfe2e9;
+    --accent: #a85a1a;      /* kehribar — "çalışıyor" */
+    --accent-soft: #f3e4d4;
+    --ok: #1c8a5a;          /* başarı */
+    --danger: #c23a30;      /* uyarı / bulunamadı */
+    --console-bg: #0d1017;
+    --console-fg: #cfe3d8;
+    --console-dim: #5f7368;
+    --console-hit: #ffcf6b;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #11141a;
+      --surface: #1a1f28;
+      --fg: #e7eaf0;
+      --muted: #9aa4b4;
+      --border: #2a313d;
+      --accent: #e3993f;
+      --accent-soft: #3a2c1a;
+      --ok: #3ac083;
+      --danger: #e5675c;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #11141a;
+    --surface: #1a1f28;
+    --fg: #e7eaf0;
+    --muted: #9aa4b4;
+    --border: #2a313d;
+    --accent: #e3993f;
+    --accent-soft: #3a2c1a;
+    --ok: #3ac083;
+    --danger: #e5675c;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: "IBM Plex Sans", system-ui, sans-serif;
+    line-height: 1.5;
+  }
+  .wrap {
+    max-width: 760px;
+    margin: 0 auto;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 28px 48px;
+  }
+
+  header { margin-bottom: 22px; }
+  .eyebrow {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 6px;
+  }
+  h1 {
+    font-size: clamp(26px, 6vw, 36px);
+    font-weight: 600;
+    margin: 0;
+    text-wrap: balance;
+    letter-spacing: -0.01em;
+  }
+  .sub { color: var(--muted); margin: 8px 0 0; max-width: 60ch; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 22px;
+  }
+  .card + .card { margin-top: 18px; }
+
+  .step-tag {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin: 0 0 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--accent);
+    flex: none;
+  }
+
+  label.field { display: block; margin-bottom: 16px; }
+  label.field .lbl {
+    display: block;
+    font-size: 13px;
+    font-weight: 500;
+    margin-bottom: 6px;
+  }
+  label.field .hint { color: var(--muted); font-weight: 400; }
+
+  input[type="text"] {
+    width: 100%;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 16px;
+    padding: 11px 13px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: var(--bg);
+    color: var(--fg);
+  }
+  input[type="text"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  .controls { display: flex; flex-wrap: wrap; gap: 18px; }
+  .controls > * { flex: 1 1 200px; min-width: 0; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 13px;
+    padding: 7px 11px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--bg);
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .chip[aria-pressed="true"] {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .range-row { display: flex; align-items: center; gap: 12px; }
+  input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); }
+  .range-val {
+    font-family: "IBM Plex Mono", monospace;
+    font-weight: 600;
+    min-width: 2ch;
+    text-align: right;
+  }
+
+  .space-line {
+    margin-top: 6px;
+    font-size: 13px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .space-line b { color: var(--fg); font-weight: 600; }
+
+  .btn {
+    font-family: "IBM Plex Sans", sans-serif;
+    font-size: 15px;
+    font-weight: 600;
+    padding: 12px 20px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    cursor: pointer;
+    background: var(--accent);
+    color: #fff;
+  }
+  .btn:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+  .btn.ghost { background: transparent; color: var(--fg); border-color: var(--border); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+
+  .warn {
+    margin-top: 12px;
+    font-size: 13px;
+    color: var(--danger);
+    display: flex; gap: 7px;
+  }
+
+  /* ---- Konsol (her zaman koyu) ---- */
+  .console {
+    background: var(--console-bg);
+    border-radius: 12px;
+    padding: 18px;
+    font-family: "IBM Plex Mono", monospace;
+    color: var(--console-fg);
+  }
+  .console .cline { font-size: 13px; color: var(--console-dim); margin: 0 0 4px; }
+  .current {
+    font-size: clamp(22px, 7vw, 34px);
+    font-weight: 600;
+    color: var(--console-hit);
+    letter-spacing: 0.04em;
+    min-height: 1.2em;
+    word-break: break-all;
+  }
+  .meter {
+    height: 7px;
+    background: #20262f;
+    border-radius: 4px;
+    overflow: hidden;
+    margin: 14px 0;
+  }
+  .meter > span {
+    display: block; height: 100%; width: 0%;
+    background: var(--console-hit);
+    transition: width 0.1s linear;
+  }
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px 18px;
+  }
+  .stat .k { font-size: 11px; color: var(--console-dim); letter-spacing: 0.06em; text-transform: uppercase; }
+  .stat .v { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  .result { margin-top: 16px; padding: 14px; border-radius: 10px; font-size: 14px; }
+  .result.hit { background: rgba(28,138,90,0.14); border: 1px solid var(--ok); color: var(--ok); }
+  .result.miss { background: rgba(194,58,48,0.12); border: 1px solid var(--danger); color: var(--danger); }
+  .result b { display: block; font-size: 15px; margin-bottom: 3px; }
+
+  /* ---- Patlama tablosu ---- */
+  .explode { margin-top: 20px; }
+  .explode h2 { font-size: 15px; font-weight: 600; margin: 0 0 4px; }
+  .explode p.note { font-size: 13px; color: var(--muted); margin: 0 0 14px; max-width: 58ch; }
+  .exrow {
+    display: grid;
+    grid-template-columns: 68px 1fr auto;
+    align-items: center;
+    gap: 10px;
+    padding: 5px 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .exrow .len { font-family: "IBM Plex Mono", monospace; font-size: 13px; color: var(--muted); }
+  .exrow .bar { height: 14px; border-radius: 3px; background: var(--accent); min-width: 2px; opacity: 0.85; }
+  .exrow.tgt .bar { background: var(--ok); }
+  .exrow .cnt { font-family: "IBM Plex Mono", monospace; font-size: 12px; color: var(--fg); white-space: nowrap; }
+
+  .foot { margin-top: 22px; font-size: 12.5px; color: var(--muted); max-width: 62ch; }
+  .foot code { font-family: "IBM Plex Mono", monospace; background: var(--surface); border: 1px solid var(--border); padding: 1px 5px; border-radius: 4px; }
+
+  [hidden] { display: none !important; }
+</style>
+
+<div class="wrap">
+  <header>
+    <p class="eyebrow">Siber güvenlik · eğitim demosu</p>
+    <h1>Brute-Force Lab</h1>
+    <p class="sub">Bir şifre belirle, bilgisayarın onu kaba kuvvetle (tek tek deneyerek) kaç adımda bulduğunu canlı izle. Her şey bu sayfanın içinde çalışır — hiçbir yere bağlanmaz, hiçbir yere veri gitmez.</p>
+  </header>
+
+  <!-- EKRAN 1: "site" -->
+  <section class="card" id="setup">
+    <p class="step-tag"><span class="dot"></span> Adım 1 — Hedef şifreyi belirle</p>
+
+    <label class="field">
+      <span class="lbl">Şifre <span class="hint">(bu sayfadan dışarı çıkmaz)</span></span>
+      <input type="text" id="target" value="kR4" autocomplete="off" spellcheck="false" aria-describedby="warn">
+    </label>
+
+    <div class="controls">
+      <div>
+        <span class="lbl" style="font-size:13px;font-weight:500;display:block;margin-bottom:6px">Karakter kümesi</span>
+        <div class="chips" id="charsets" role="group" aria-label="Karakter kümesi seçimi">
+          <button type="button" class="chip" data-set="lower" aria-pressed="true">a-z</button>
+          <button type="button" class="chip" data-set="digit" aria-pressed="true">0-9</button>
+          <button type="button" class="chip" data-set="upper" aria-pressed="true">A-Z</button>
+          <button type="button" class="chip" data-set="sym" aria-pressed="false">!@#…</button>
+        </div>
+      </div>
+      <div>
+        <span class="lbl" style="font-size:13px;font-weight:500;display:block;margin-bottom:6px">Maksimum uzunluk</span>
+        <div class="range-row">
+          <input type="range" id="maxlen" min="1" max="8" value="8" aria-label="Maksimum uzunluk">
+          <span class="range-val" id="maxlenVal">8</span>
+        </div>
+      </div>
+    </div>
+
+    <p class="space-line">Arama uzayı: <b id="spaceTotal">—</b> olası kombinasyon</p>
+    <p class="warn" id="warn" hidden><span>⚠</span><span id="warnText"></span></p>
+
+    <div class="btn-row">
+      <button class="btn" id="startBtn">Kırıcıyı aç ve çalıştır →</button>
+    </div>
+  </section>
+
+  <!-- EKRAN 2: kırıcı -->
+  <section class="card" id="cracker" hidden>
+    <p class="step-tag"><span class="dot"></span> Adım 2 — Kaba kuvvet motoru</p>
+
+    <div class="console">
+      <p class="cline" id="cstatus">Hazır.</p>
+      <div class="current" id="current">—</div>
+      <div class="meter"><span id="meterFill"></span></div>
+      <div class="stats">
+        <div class="stat"><div class="k">Deneme</div><div class="v" id="sAttempts">0</div></div>
+        <div class="stat"><div class="k">Hız</div><div class="v" id="sSpeed">0/sn</div></div>
+        <div class="stat"><div class="k">Arama uzayı</div><div class="v" id="sPercent">%0.00</div></div>
+        <div class="stat"><div class="k">Süre</div><div class="v" id="sTime">0.0 sn</div></div>
+      </div>
+    </div>
+
+    <div class="result" id="result" hidden></div>
+
+    <div class="btn-row">
+      <button class="btn" id="runBtn">Başlat</button>
+      <button class="btn ghost" id="stopBtn" disabled>Durdur</button>
+      <button class="btn ghost" id="backBtn">← Şifreyi değiştir</button>
+    </div>
+  </section>
+
+  <!-- Ders: patlama -->
+  <section class="card explode">
+    <h2>Şifre uzunluğu neden önemli?</h2>
+    <p class="note">Her eklenen karakter deneme sayısını katlanarak artırır. Yeşil çubuk senin şifrenin uzunluğu. Yanındaki süre, saniyede ~1 milyar deneme yapan gerçek bir kırıcıya göre tahmindir.</p>
+    <div id="explodeRows"></div>
+  </section>
+
+  <p class="foot">Bu demo tamamen kendi içinde çalışan bir <b>simülasyondur</b>: şifre bir JavaScript değişkeninde tutulur ve üretilen tahminlerle karşılaştırılır. Gerçek bir sisteme, siteye veya giriş formuna bağlanmaz. Gerçek saldırılarda ayrıca <code>rate-limit</code>, hesap kilitleme ve <code>bcrypt</code>/<code>argon2</code> gibi yavaş özetleme yöntemleri bu tür denemeleri pratikte imkânsız hale getirir.</p>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var SETS = {
+    lower: "abcdefghijklmnopqrstuvwxyz",
+    digit: "0123456789",
+    upper: "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+    sym: "!@#$%&*?-_"
+  };
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  var state = {
+    target: "",
+    charset: "",
+    maxLen: 8,
+    running: false,
+    attempts: 0,
+    startTime: 0,
+    found: false,
+    L: 1,
+    idx: [0],
+    chars: [],
+    total: 0,
+    raf: 0
+  };
+
+  // ---- yardımcılar ----
+  function fmtInt(n) {
+    if (n < 1e15) return Math.round(n).toLocaleString("tr-TR");
+    return n.toExponential(2);
+  }
+  function fmtTime(sec) {
+    if (!isFinite(sec)) return "∞";
+    if (sec < 1e-3) return "<1 ms";
+    if (sec < 1) return Math.round(sec * 1000) + " ms";
+    if (sec < 60) return sec.toFixed(1) + " sn";
+    if (sec < 3600) return Math.floor(sec / 60) + " dk " + Math.round(sec % 60) + " sn";
+    if (sec < 86400) return (sec / 3600).toFixed(1) + " saat";
+    if (sec < 31557600) return (sec / 86400).toFixed(1) + " gün";
+    var yr = sec / 31557600;
+    if (yr < 1e6) return fmtInt(yr) + " yıl";
+    return yr.toExponential(1) + " yıl";
+  }
+  function currentCharset() {
+    var cs = "";
+    var btns = document.querySelectorAll(".chip");
+    for (var i = 0; i < btns.length; i++) {
+      if (btns[i].getAttribute("aria-pressed") === "true") cs += SETS[btns[i].dataset.set];
+    }
+    return cs;
+  }
+  function spaceSize(base, maxLen) {
+    var s = 0, p = 1;
+    for (var l = 1; l <= maxLen; l++) { p *= base; s += p; }
+    return s;
+  }
+
+  // ---- kurulum ekranı canlı güncelleme ----
+  function refreshSetup() {
+    var cs = currentCharset();
+    var base = cs.length;
+    var maxLen = +$("maxlen").value;
+    $("maxlenVal").textContent = maxLen;
+
+    var total = base > 0 ? spaceSize(base, maxLen) : 0;
+    $("spaceTotal").textContent = base > 0 ? fmtInt(total) : "0";
+
+    // hedef şifre bu kümede var mı?
+    var target = $("target").value;
+    var bad = "";
+    for (var i = 0; i < target.length; i++) {
+      if (cs.indexOf(target[i]) === -1 && bad.indexOf(target[i]) === -1) bad += target[i];
+    }
+    var warn = $("warn");
+    if (target.length === 0) {
+      warn.hidden = false;
+      $("warnText").textContent = "Şifre boş — bir şey yaz.";
+    } else if (target.length > maxLen) {
+      warn.hidden = false;
+      $("warnText").textContent = "Şifren " + target.length + " karakter ama maksimum uzunluk " + maxLen + ". Bu ayarla bulunamaz.";
+    } else if (bad) {
+      warn.hidden = false;
+      $("warnText").textContent = "Şu karakter(ler) seçili kümede yok: " + bad + " — eklemezsen bulunamaz.";
+    } else {
+      warn.hidden = true;
+    }
+
+    renderExplode(base, maxLen, target.length);
+    return { cs: cs, base: base, maxLen: maxLen, total: total };
+  }
+
+  function renderExplode(base, maxLen, tgtLen) {
+    var wrap = $("explodeRows");
+    wrap.innerHTML = "";
+    if (base <= 0) return;
+    var REAL_SPEED = 1e9; // saniyede 1 milyar deneme (gerçekçi GPU kırıcı)
+    var counts = [];
+    var p = 1;
+    for (var l = 1; l <= maxLen; l++) { p *= base; counts.push(p); }
+    var maxLog = Math.log10(counts[counts.length - 1]) || 1;
+
+    for (var i = 0; i < counts.length; i++) {
+      var l = i + 1;
+      var c = counts[i];
+      var row = document.createElement("div");
+      row.className = "exrow" + (l === tgtLen ? " tgt" : "");
+      var pct = Math.max(2, (Math.log10(c) / maxLog) * 100);
+      row.innerHTML =
+        '<span class="len">' + l + ' hane</span>' +
+        '<span class="bar" style="width:' + pct + '%"></span>' +
+        '<span class="cnt">' + fmtInt(c) + '  ·  ~' + fmtTime(c / REAL_SPEED) + '</span>';
+      wrap.appendChild(row);
+    }
+  }
+
+  // ---- kırıcı motoru ----
+  function resetEngine() {
+    state.attempts = 0;
+    state.found = false;
+    state.L = 1;
+    state.idx = [0];
+    state.chars = [state.charset[0]];
+    state.startTime = 0;
+  }
+
+  function advance() {
+    // odometre: bir sonraki kombinasyona geç; uzunluk biterse bir üst uzunluğa
+    var base = state.charset.length;
+    var pos = state.L - 1;
+    while (pos >= 0) {
+      state.idx[pos]++;
+      if (state.idx[pos] < base) { state.chars[pos] = state.charset[state.idx[pos]]; return true; }
+      state.idx[pos] = 0; state.chars[pos] = state.charset[0]; pos--;
+    }
+    // bu uzunluk bitti -> yeni uzunluk
+    state.L++;
+    if (state.L > state.maxLen) return false;
+    state.idx = new Array(state.L).fill(0);
+    state.chars = new Array(state.L).fill(state.charset[0]);
+    return true;
+  }
+
+  function tick() {
+    if (!state.running) return;
+    var budgetEnd = performance.now() + 14; // kare başına ~14ms çalış, sonra arayüzü güncelle
+    var cur = "";
+    var exhausted = false;
+
+    while (performance.now() < budgetEnd) {
+      cur = state.chars.join("");
+      state.attempts++;
+      if (cur === state.target) { succeed(cur); return; }
+      if (!advance()) { exhausted = true; break; }
+    }
+
+    updateStats(cur);
+    if (exhausted) { fail(); return; }
+    state.raf = requestAnimationFrame(tick);
+  }
+
+  function updateStats(cur) {
+    var elapsed = (performance.now() - state.startTime) / 1000;
+    var speed = elapsed > 0 ? state.attempts / elapsed : 0;
+    $("current").textContent = cur || "—";
+    $("sAttempts").textContent = fmtInt(state.attempts);
+    $("sSpeed").textContent = fmtInt(speed) + "/sn";
+    $("sTime").textContent = fmtTime(elapsed);
+    var pct = state.total > 0 ? (state.attempts / state.total) * 100 : 0;
+    $("sPercent").textContent = "%" + pct.toFixed(pct < 0.01 ? 4 : 2);
+    $("meterFill").style.width = Math.min(100, pct) + "%";
+  }
+
+  function succeed(pw) {
+    stop();
+    var elapsed = (performance.now() - state.startTime) / 1000;
+    updateStats(pw);
+    $("cstatus").textContent = "Eşleşme bulundu.";
+    $("current").textContent = pw;
+    var r = $("result");
+    r.hidden = false;
+    r.className = "result hit";
+    r.innerHTML = "<b>✓ Şifre bulundu: " + escapeHtml(pw) + "</b>" +
+      fmtInt(state.attempts) + " denemede, " + fmtTime(elapsed) + " içinde. " +
+      "Bu " + pw.length + " haneli şifre tarayıcıda bile saniyeler aldı — bir hane daha eklesen süre " +
+      state.charset.length + " katına çıkardı.";
+  }
+
+  function fail() {
+    stop();
+    $("cstatus").textContent = "Arama uzayı tükendi.";
+    var r = $("result");
+    r.hidden = false;
+    r.className = "result miss";
+    r.innerHTML = "<b>Şifre bu arama uzayında yok</b>" +
+      "Tüm kombinasyonlar denendi ama eşleşme olmadı. Şifren seçili karakter kümesi dışında bir karakter içeriyor ya da maksimum uzunluktan daha uzun. Geri dön ve ayarları kontrol et.";
+  }
+
+  function escapeHtml(s) {
+    return s.replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function start() {
+    if (state.running) return;
+    state.charset = currentCharset();
+    state.target = $("target").value;
+    state.maxLen = +$("maxlen").value;
+    state.total = spaceSize(state.charset.length, state.maxLen);
+    if (!state.charset.length || !state.target.length) return;
+
+    resetEngine();
+    $("result").hidden = true;
+    state.running = true;
+    state.startTime = performance.now();
+    $("cstatus").textContent = "Deneniyor…";
+    $("runBtn").disabled = true;
+    $("stopBtn").disabled = false;
+    $("backBtn").disabled = true;
+    state.raf = requestAnimationFrame(tick);
+  }
+
+  function stop() {
+    state.running = false;
+    if (state.raf) cancelAnimationFrame(state.raf);
+    $("runBtn").disabled = false;
+    $("stopBtn").disabled = true;
+    $("backBtn").disabled = false;
+    $("runBtn").textContent = "Baştan başlat";
+  }
+
+  // ---- olaylar ----
+  document.querySelectorAll(".chip").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var on = btn.getAttribute("aria-pressed") === "true";
+      // en az bir küme açık kalsın
+      if (on && currentCharset().length - SETS[btn.dataset.set].length <= 0) return;
+      btn.setAttribute("aria-pressed", on ? "false" : "true");
+      refreshSetup();
+    });
+  });
+  $("target").addEventListener("input", refreshSetup);
+  $("maxlen").addEventListener("input", refreshSetup);
+
+  $("startBtn").addEventListener("click", function () {
+    refreshSetup();
+    $("setup").hidden = true;
+    $("cracker").hidden = false;
+    $("runBtn").textContent = "Başlat";
+    $("result").hidden = true;
+    $("current").textContent = "—";
+    $("cstatus").textContent = "Hazır. 'Başlat'a bas.";
+    $("sAttempts").textContent = "0";
+    $("sSpeed").textContent = "0/sn";
+    $("sPercent").textContent = "%0.00";
+    $("sTime").textContent = "0.0 sn";
+    $("meterFill").style.width = "0%";
+    $("cracker").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  $("backBtn").addEventListener("click", function () {
+    stop();
+    $("cracker").hidden = true;
+    $("setup").hidden = false;
+    $("setup").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  $("runBtn").addEventListener("click", start);
+  $("stopBtn").addEventListener("click", function () {
+    stop();
+    $("cstatus").textContent = "Durduruldu.";
+  });
+
+  refreshSetup();
+})();
+</script>
